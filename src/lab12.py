@@ -1,105 +1,81 @@
-# Імпорт необхідних бібліотек
+import os
+
 import matplotlib.pyplot as plt
-import seaborn as sns
 import pandas as pd
+import seaborn as sns
 from ucimlrepo import fetch_ucirepo
 
-# --- Етап 1: Завантаження даних ---
-# Замініть 'ID_ДАТАСЕТУ' на ID обраного вами набору даних з UCI Machine Learning Repository.
-# Посилання на репозиторій: https://archive.ics.uci.edu/ml/index.php
-dataset = fetch_ucirepo(id=0) # Замініть 0 на ваш ID
+# Графіки зберігаємо в кореневу папку
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
-# Отримання даних та цільової змінної
+
+def save(name):
+    plt.tight_layout()
+    plt.savefig(os.path.join(ROOT, name))
+    plt.close()
+
+
+# --- Завантаження даних (Breast Cancer Wisconsin Diagnostic, ID 17) ---
+dataset = fetch_ucirepo(id=17)
 X = dataset.data.features
 y = dataset.data.targets
 
-# Створення єдиного DataFrame (якщо потрібно)
-# Можливо, вам доведеться налаштувати цей крок залежно від структури вашого датасету
-if y is not None:
-    df = pd.concat([X, y], axis=1)
-else:
-    df = X
+df = X.copy()
+df["diagnosis"] = y.iloc[:, 0]  # M - злоякісна, B - доброякісна
 
-print("Назви стовпців:")
-print(df.columns)
-
-# --- Етап 2: Ознайомлення з даними ---
-
-# Виведення метаданих
-print("\nМетадані:")
+# --- Ознайомлення з даними ---
+print("Метадані:")
 print(dataset.metadata)
-
-# Виведення інформації про змінні
 print("\nІнформація про змінні:")
 print(dataset.variables)
-
-# Виведення перших 5 рядків датасету
-print("\nПерші 5 рядків:")
+print("\nПерші 5 рядків датасету:")
 print(df.head())
-
-# Виведення основних статистичних характеристик
 print("\nОписова статистика:")
 print(df.describe())
 
-
-# --- Етап 3: Побудова графіків ---
-
-# Важливо: Замініть 'column_name', 'x_column', 'y_column' тощо на реальні назви стовпців з вашого датасету.
+sns.set_theme(style="whitegrid")
 
 # 1. Гістограма
-# Дозволяє побачити розподіл значень однієї числової змінної.
-plt.figure(figsize=(10, 6))
-sns.histplot(df['column_name'], bins=30, kde=True)
-plt.title('Назва гістограми')
-plt.xlabel('Назва осі X')
-plt.ylabel('Частота')
-plt.savefig('histogram.png')
-# plt.show() # Розкоментуйте, якщо хочете побачити графік одразу
+plt.figure(figsize=(8, 6))
+sns.histplot(df["radius1"], bins=25, kde=True, color="steelblue")
+plt.title("Розподіл середнього радіусу пухлини")
+plt.xlabel("Середній радіус")
+plt.ylabel("Частота")
+save("histogram.png")
 
-# 2. Діаграма розсіювання (Scatter plot)
-# Показує залежність між двома числовими змінними.
-plt.figure(figsize=(10, 6))
-sns.scatterplot(data=df, x='x_column', y='y_column', hue='category_column') # hue - для розфарбовування за категоріями
-plt.title('Назва діаграми розсіювання')
-plt.xlabel('Назва осі X')
-plt.ylabel('Назва осі Y')
-plt.legend(title='Категорії')
-plt.savefig('scatterplot.png')
-# plt.show()
+# 2. Діаграма розсіювання
+plt.figure(figsize=(8, 6))
+sns.scatterplot(data=df, x="radius1", y="area1", hue="diagnosis",
+                palette={"B": "green", "M": "red"})
+plt.title("Залежність площі пухлини від радіусу")
+plt.xlabel("Середній радіус")
+plt.ylabel("Середня площа")
+plt.legend(title="Діагноз")
+save("scatterplot.png")
 
-# 3. Стовпчикова діаграма (Bar plot)
-# Порівнює середнє значення числової змінної для різних категорій.
-plt.figure(figsize=(10, 6))
-sns.barplot(data=df, x='category_column', y='value_column')
-plt.title('Назва стовпчикової діаграми')
-plt.xlabel('Категорії')
-plt.ylabel('Середнє значення')
-plt.xticks(rotation=45) # Поворот підписів на осі X для кращої читабельності
-plt.savefig('barplot.png')
-# plt.show()
+# 3. Ящик з вусами
+plt.figure(figsize=(8, 6))
+sns.boxplot(data=df, x="diagnosis", y="radius1", hue="diagnosis",
+            palette={"B": "green", "M": "red"}, legend=False)
+plt.title("Радіус пухлини для різних діагнозів")
+plt.xlabel("Діагноз (B - доброякісна, M - злоякісна)")
+plt.ylabel("Середній радіус")
+save("boxplot.png")
 
-# 4. Ящик з вусами (Box plot)
-# Показує розподіл даних, медіану, квартилі та викиди.
-plt.figure(figsize=(10, 6))
-sns.boxplot(data=df, x='category_column', y='value_column')
-plt.title('Назва "Ящика з вусами"')
-plt.xlabel('Категорії')
-plt.ylabel('Значення')
-plt.savefig('boxplot.png')
-# plt.show()
+# 4. Кругова діаграма
+plt.figure(figsize=(7, 7))
+counts = df["diagnosis"].value_counts()
+labels = ["Доброякісна (B)" if i == "B" else "Злоякісна (M)" for i in counts.index]
+colors = ["green" if i == "B" else "red" for i in counts.index]
+plt.pie(counts, labels=labels, autopct="%1.1f%%", colors=colors, startangle=90)
+plt.title("Співвідношення діагнозів")
+save("piechart.png")
 
-# 5. Теплова карта кореляцій (Heatmap)
-# Візуалізує матрицю кореляцій між числовими змінними.
-plt.figure(figsize=(12, 8))
-# Обчислюємо кореляційну матрицю тільки для числових стовпців
-numeric_df = df.select_dtypes(include=['number'])
-correlation_matrix = numeric_df.corr()
-sns.heatmap(correlation_matrix, annot=True, cmap='coolwarm', fmt='.2f')
-plt.title('Теплова карта кореляцій')
-plt.savefig('heatmap.png')
-# plt.show()
+# 5. Теплова карта кореляцій (перші 10 ознак)
+plt.figure(figsize=(12, 9))
+corr = df[X.columns[:10]].corr()
+sns.heatmap(corr, annot=True, fmt=".2f", cmap="coolwarm")
+plt.title("Теплова карта кореляцій")
+save("heatmap.png")
 
 print("\nГрафіки збережено у файли .png")
-
-# --- Етап 4: Заповнення звіту ---
-# Не забудьте додати збережені графіки та ваші висновки у файл REPORT.md!
